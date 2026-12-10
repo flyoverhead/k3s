@@ -1,0 +1,185 @@
+---
+
+- name: verify
+  hosts: molecule
+  gather_facts: false
+  vars:
+    k3s_verify_kubeconfig: '{{ lookup("env", "HOME") }}/.kube/config'
+
+  tasks:
+
+    - name: verify | controller
+      delegate_to: localhost
+      run_once: true
+      block:
+
+        - name: verify | role defaults
+          ansible.builtin.include_vars:
+            file: '{{ lookup("env", "MOLECULE_PROJECT_DIRECTORY") }}/roles/k3s/defaults/main.yml'
+            name: k3s_verify_defaults
+
+        - name: verify | nodes
+          kubernetes.core.k8s_info:
+            kind: Node
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_nodes
+
+        - name: verify | nodes are Ready on the default version
+          ansible.builtin.assert:
+            that:
+              - k3s_verify_nodes.resources | length == ansible_play_hosts_all | length
+              - item.status.conditions | selectattr('type', 'eq', 'Ready') | map(attribute='status') | first == 'True'
+              - item.status.nodeInfo.kubeletVersion == k3s_verify_defaults.k3s_version
+            quiet: true
+          loop: '{{ k3s_verify_nodes.resources }}'
+          loop_control:
+            label: '{{ item.metadata.name }}'
+
+        - name: verify | kube-system pods are running and ready
+          kubernetes.core.k8s_info:
+            kind: Pod
+            namespace: kube-system
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_pods
+          vars:
+            k3s_verify_unready: >-
+              {{ k3s_verify_pods.resources
+              | rejectattr('status.phase', 'eq', 'Succeeded')
+              | selectattr('status.containerStatuses', 'defined')
+              | map(attribute='status.containerStatuses') | flatten
+              | rejectattr('ready') | list }}
+          until:
+            - k3s_verify_pods.resources | rejectattr('status.phase', 'in', ['Running', 'Succeeded']) | list | length == 0
+            - k3s_verify_unready | length == 0
+          retries: 30
+          delay: 10
+
+        - name: verify | deployments
+          kubernetes.core.k8s_info:
+            kind: Deployment
+            namespace: kube-system
+            name: '{{ item }}'
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_deployments
+          loop:
+            - cilium-operator
+            - coredns
+            - reflector
+
+        - name: verify | deployments are fully available
+          ansible.builtin.assert:
+            that:
+              - item.resources | length == 1
+              - item.resources[0].status.readyReplicas | default(0) == item.resources[0].spec.replicas
+            quiet: true
+          loop: '{{ k3s_verify_deployments.results }}'
+          loop_control:
+            label: '{{ item.item }}'
+
+        - name: verify | daemonsets
+          kubernetes.core.k8s_info:
+            kind: DaemonSet
+            namespace: kube-system
+            name: '{{ item }}'
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_daemonsets
+          loop:
+            - cilium
+            - cilium-envoy
+
+        - name: verify | daemonsets run ready on every node
+          ansible.builtin.assert:
+            that:
+              - item.resources | length == 1
+              - item.resources[0].status.desiredNumberScheduled == ansible_play_hosts_all | length
+              - item.resources[0].status.numberReady == ansible_play_hosts_all | length
+            quiet: true
+          loop: '{{ k3s_verify_daemonsets.results }}'
+          loop_control:
+            label: '{{ item.item }}'
+
+        - name: verify | gateway-api CRDs
+          kubernetes.core.k8s_info:
+            kind: CustomResourceDefinition
+            name: '{{ item }}.gateway.networking.k8s.io'
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_crds
+          failed_when: k3s_verify_crds.resources | length != 1
+          loop:
+            - gatewayclasses
+            - gateways
+            - grpcroutes
+            - httproutes
+            - referencegrants
+            - tlsroutes
+
+        - name: verify | cilium GatewayClass
+          kubernetes.core.k8s_info:
+            api_version: gateway.networking.k8s.io/v1
+            kind: GatewayClass
+            name: cilium
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_gatewayclass
+          failed_when: k3s_verify_gatewayclass.resources | length != 1
+
+        - name: verify | cilium LB pool
+          kubernetes.core.k8s_info:
+            api_version: cilium.io/v2alpha1
+            kind: CiliumLoadBalancerIPPool
+            name: default-pool
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_pool
+          failed_when: >-
+            k3s_verify_pool.resources | length != 1 or
+            (k3s_verify_pool.resources[0].spec.blocks[0].start ~ '-' ~
+            k3s_verify_pool.resources[0].spec.blocks[0].stop) != k3s_lb_ip_range
+
+        - name: verify | cilium L2 announcement policy
+          kubernetes.core.k8s_info:
+            api_version: cilium.io/v2alpha1
+            kind: CiliumL2AnnouncementPolicy
+            name: default-policy
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_l2
+          failed_when: k3s_verify_l2.resources | length != 1
+
+        # The playbook never uses the patches role, so verify drives it here.
+        - name: verify | patches role
+          ansible.builtin.include_role:
+            name: flyoverhead.k3s.patches
+          vars:
+            patches_kubeconfig_local_path: '{{ k3s_verify_kubeconfig }}'
+            patches_definition:
+              - name: coredns
+                kind: Deployment
+                patch:
+                  - op: add
+                    path: /metadata/annotations/molecule.test~1patched
+                    value: 'true'
+
+        - name: verify | patch again
+          kubernetes.core.k8s_json_patch:
+            name: coredns
+            kind: Deployment
+            namespace: kube-system
+            patch:
+              - op: add
+                path: /metadata/annotations/molecule.test~1patched
+                value: 'true'
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_patch
+
+        - name: verify | patch is applied and idempotent
+          ansible.builtin.assert:
+            that:
+              - k3s_verify_patch.result.metadata.annotations['molecule.test/patched'] == 'true'
+              - k3s_verify_patch is not changed

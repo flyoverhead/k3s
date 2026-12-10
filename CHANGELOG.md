@@ -2,6 +2,48 @@
 
 All notable changes to `flyoverhead.k3s`.
 
+## 2026-12-10
+
+### Added
+
+- Molecule scenarios (`extensions/molecule/`), run in GitHub Actions: `cluster`
+  (the bundled playbook's core cluster, 1 server and 2 agents) on Debian 12,
+  Debian 13 and Ubuntu 24.04; `ha` (3 servers behind kube-vip), `update` (minor
+  upgrade with drain) and `uninstall` on Debian 13. `task molecule -- <scenario>
+  [distro]` runs them locally with only Docker. `extensions/` and `.github/` are
+  excluded from the built collection.
+- **k3s**: `k3s_uninstall_reboot` (default `true`) skips the reboot after an
+  uninstall.
+- Ubuntu 24.04 (noble) in every role's `meta/main.yml` platforms and the
+  README, now that the `cluster` scenario passes on it.
+
+### Fixed
+
+- **k3s**: a fresh cluster no longer times out in `config | wait for node is up
+  and running`. The role waited for the node to be Ready, but it disables
+  flannel, so the node stays NotReady until the playbook installs cilium after
+  the role. It now waits for the node to register (`config | wait for node to
+  register`).
+- **playbook**: the plays in `playbooks/plays/` could not find their files and
+  templates (`api-gateway/namespace.yaml`, `cilium/values.j2`, ...), which sat
+  one directory up. `playbooks/files/` and `playbooks/templates/` moved to
+  `playbooks/plays/`.
+- **playbook**: `k3s_apps_enabled` and `k3s_timezone` could not be overridden
+  from the inventory: `playbooks/vars/main.yml` set them through
+  `include_vars`, which outranks inventory variables. Their defaults now live
+  where they are used.
+- **playbook**: `k3s_uninstall: true` uninstalled only the servers; agents
+  kept k3s. The uninstall play now covers both groups.
+- **k3s**: uninstall rebooted on every run and reloaded systemd even when
+  nothing was removed, so a second uninstall reported changes. Both now happen
+  only when k3s was removed.
+
+### Removed
+
+- The Vagrant harness: `Vagrantfile`, `tests/`, and the Taskfile `deploy`,
+  `destroy`, `provision`, `reload` and `play` tasks. `task molecule` replaces
+  it.
+
 ## 3.0.1
 
 ### Fixed

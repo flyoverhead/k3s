@@ -38,6 +38,8 @@ k3s_controller_config:
   group: staff
 
 k3s_uninstall: false
+# Reboot after an uninstall that removed k3s, to drop its network interfaces and mounts.
+k3s_uninstall_reboot: true
 
 # Node updates cordon and drain before the binary is swapped, then wait for
 # Ready and uncordon. k3s's own upgrade docs are explicit that the install

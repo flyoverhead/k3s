@@ -1,0 +1,10 @@
+---
+
+- name: prepare
+  ansible.builtin.import_playbook: ../../../playbooks/playbook.yml
+  vars:
+    k3s_group: update_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}
+    k3s_server_group: '{{ k3s_group }}_server'
+    k3s_agent_group: '{{ k3s_group }}_agent'
+    # One minor behind the role default, so converge takes the update path.
+    k3s_version: v1.35.11+k3s1

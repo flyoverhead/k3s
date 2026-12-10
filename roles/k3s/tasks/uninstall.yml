@@ -13,18 +13,19 @@
   ansible.builtin.file:
     path: /etc/systemd/system/k3s.service
     state: absent
-
-- name: uninstall | disable k3s
-  become: true
-  ansible.builtin.systemd_service:
-    daemon_reexec: true
-    daemon_reload: true
+  register: k3s_uninstall_service
+  notify:
+    - k3s | daemon reexec
 
 - name: uninstall | remove k3s binary
   become: true
   ansible.builtin.file:
     path: /usr/local/bin/k3s
     state: absent
+  register: k3s_uninstall_binary
+
+- name: uninstall | reload systemd
+  ansible.builtin.meta: flush_handlers
 
 - name: uninstall | get k3s mounts
   ansible.builtin.set_fact:
@@ -58,6 +59,11 @@
     path: '{{ k3s_controller_config.path }}/{{ k3s_controller_config.name }}'
     state: absent
 
+# Also on k3s mounts left by a run that failed after removing the binary; a clean
+# second uninstall finds neither and does not reboot again.
 - name: uninstall | reboot node
   become: true
   ansible.builtin.reboot:
+  when:
+    - k3s_uninstall_reboot
+    - k3s_uninstall_service is changed or k3s_uninstall_binary is changed or k3s_mounts | length > 0

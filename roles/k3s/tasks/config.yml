@@ -131,20 +131,19 @@
           register: k3s_cluster_api
           until: k3s_cluster_api.connection.host | default('') | length > 0
 
-- name: config | wait for node is up and running
+# Registered, not Ready: with flannel-backend none a node stays NotReady until the
+# playbook installs cilium, which needs this role to finish first.
+- name: config | wait for node to register
   become: false
   delegate_to: localhost
   kubernetes.core.k8s_info:
     kind: Node
     name: '{{ inventory_hostname }}'
-    namespace: kube-system
-    wait: true
-    wait_condition:
-      reason: KubeletReady
-      type: Ready
-      status: true
-    wait_timeout: 180
     kubeconfig: '{{ k3s_controller_config.path }}/{{ k3s_controller_config.name }}'
     validate_certs: false
+  register: k3s_node_registered
+  until: k3s_node_registered.resources | length > 0
+  retries: 36
+  delay: 5
   when:
     - not k3s_node_joined

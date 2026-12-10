@@ -15,7 +15,7 @@
 # Helm's --reuse-values flag. The --reuse-values flag ignores any newly
 # introduced values present in the new release and thus may cause the Helm
 # template to render incorrectly." It is wrong beyond cilium too -- this role
-# exists to apply the declarative values in playbooks/templates/*/values.j2,
+# exists to apply the declarative values in playbooks/plays/templates/*/values.j2,
 # which --reuse-values partially discards. A chart that genuinely needs it can
 # still set reuse_values per entry.
 - name: install | helm charts
