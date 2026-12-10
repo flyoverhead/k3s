@@ -1,0 +1,18 @@
+---
+
+collections:
+
+  - name: ansible.posix
+    version: 2.2.2
+
+  - name: ansible.utils
+    version: 6.1.1
+
+  - name: community.docker
+    version: 5.4.1
+
+  - name: community.general
+    version: 14.1.0
+
+  - name: kubernetes.core
+    version: 6.6.0

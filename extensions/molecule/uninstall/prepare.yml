@@ -1,0 +1,20 @@
+---
+
+# Servers first, as in the bundled playbook: agents read the join token from a running server.
+- name: prepare servers
+  hosts: uninstall_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}_server
+  vars:
+    k3s_server_group: uninstall_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}_server
+    k3s_agent_group: uninstall_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}_agent
+
+  roles:
+    - role: flyoverhead.k3s.k3s
+
+- name: prepare agents
+  hosts: uninstall_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}_agent
+  vars:
+    k3s_server_group: uninstall_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}_server
+    k3s_agent_group: uninstall_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}_agent
+
+  roles:
+    - role: flyoverhead.k3s.k3s

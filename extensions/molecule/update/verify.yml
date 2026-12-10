@@ -1,0 +1,42 @@
+---
+
+- name: verify
+  hosts: molecule
+  gather_facts: false
+  vars:
+    k3s_verify_kubeconfig: '{{ lookup("env", "HOME") }}/.kube/config'
+
+  tasks:
+
+    - name: verify | controller
+      delegate_to: localhost
+      run_once: true
+      block:
+
+        - name: verify | role defaults
+          ansible.builtin.include_vars:
+            file: '{{ lookup("env", "MOLECULE_PROJECT_DIRECTORY") }}/roles/k3s/defaults/main.yml'
+            name: k3s_verify_defaults
+
+        - name: verify | nodes
+          kubernetes.core.k8s_info:
+            kind: Node
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_nodes
+
+        - name: verify | every node is present
+          ansible.builtin.assert:
+            that:
+              - k3s_verify_nodes.resources | length == ansible_play_hosts_all | length
+
+        - name: verify | nodes are updated, Ready and schedulable
+          ansible.builtin.assert:
+            that:
+              - item.status.nodeInfo.kubeletVersion == k3s_verify_defaults.k3s_version
+              - item.status.conditions | selectattr('type', 'eq', 'Ready') | map(attribute='status') | first == 'True'
+              - not item.spec.unschedulable | default(false)
+            quiet: true
+          loop: '{{ k3s_verify_nodes.resources }}'
+          loop_control:
+            label: '{{ item.metadata.name }}'

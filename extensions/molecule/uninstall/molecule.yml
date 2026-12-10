@@ -1,0 +1,12 @@
+---
+
+scenario:
+  name: uninstall
+  test_sequence:
+    - destroy
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

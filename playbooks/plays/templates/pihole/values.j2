@@ -17,6 +17,6 @@ serviceWeb:
   port: 80
 
 extraEnvVars:
-  TZ: {{ k3s_timezone }}
+  TZ: {{ k3s_timezone | default('Etc/UTC') }}
   QUERY_LOGGING: "false"
   IPv6: "false"

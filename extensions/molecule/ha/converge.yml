@@ -1,0 +1,8 @@
+---
+
+- name: converge
+  ansible.builtin.import_playbook: ../../../playbooks/playbook.yml
+  vars:
+    k3s_group: ha_{{ lookup("env", "MOLECULE_DISTRO") | default("debian13", true) }}
+    k3s_server_group: '{{ k3s_group }}_server'
+    k3s_agent_group: '{{ k3s_group }}_agent'

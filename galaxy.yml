@@ -32,14 +32,13 @@ build_ignore:
   - .ansible
   - .ansible-lint
   - .claude
+  - .github
   - .pre-commit-config.yaml
   - .tflint.hcl
-  - .vagrant
   - .venv
   - .vscode
   - .yamllint
   - CLAUDE.md
   - Taskfile.yml
-  - Vagrantfile
   - docs
-  - tests
+  - extensions

@@ -1,0 +1,35 @@
+---
+
+molecule_network:
+  name: molecule
+  subnet: 172.30.99.0/24
+  ip_range: 172.30.99.0/25
+
+molecule_image: molecule-k3s
+molecule_container: molecule-k3s-{{ inventory_hostname }}
+molecule_ssh_key: molecule_ed25519
+
+# The image creates this user with passwordless sudo; create.yml installs the key.
+ansible_user: molecule
+ansible_ssh_private_key_file: ~/.ssh/{{ molecule_ssh_key }}
+ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+
+k3s_iface: eth0
+k3s_cluster_cidr: 10.52.0.0/16
+k3s_lb_ip_range: 172.30.99.240-172.30.99.250
+k3s_apps_enabled: false
+
+kube_vip_api_address: 172.30.99.230
+
+k3s_controller_config:
+  address: localhost
+  path: '{{ lookup("env", "HOME") }}/.kube'
+  name: config
+  owner: '{{ lookup("env", "USER") | default("root", true) }}'
+  group: '{{ lookup("pipe", "id -gn") }}'
+
+# The playbook reads these and defaults none of them; values from the old Vagrant harness.
+cilium_version: 1.20.1
+reflector_version: 10.0.65
+gateway_api_version: v1.6.1
+kube_vip_version: v1.2.3

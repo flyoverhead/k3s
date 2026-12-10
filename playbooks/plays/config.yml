@@ -36,7 +36,7 @@
             helm_charts: '{{ reflector_helm_charts }}'
 
         - name: deploy csi smb
-          when: k3s_apps_enabled
+          when: k3s_apps_enabled | default(true)
           block:
 
             - name: apply csi smb helm chart
@@ -52,7 +52,7 @@
                 resources_definition: '{{ csi_smb_resources }}'
 
         - name: deploy cert-manager
-          when: k3s_apps_enabled
+          when: k3s_apps_enabled | default(true)
           block:
 
             - name: apply cert-manager helm chart
@@ -87,7 +87,7 @@
                 mode: '0644'
 
         - name: deploy dns
-          when: k3s_apps_enabled
+          when: k3s_apps_enabled | default(true)
           block:
 
             - name: apply coredns resources
@@ -135,7 +135,7 @@
                 helm_charts: '{{ external_dns_charts }}'
 
         - name: deploy minio
-          when: k3s_apps_enabled
+          when: k3s_apps_enabled | default(true)
           block:
 
             - name: apply minio resources
@@ -170,7 +170,7 @@
                   first }}
 
         - name: deploy registry
-          when: k3s_apps_enabled
+          when: k3s_apps_enabled | default(true)
           block:
 
             - name: apply registry resources
@@ -186,7 +186,7 @@
                 helm_charts: '{{ registry_ui_helm_charts }}'
 
         - name: deploy gitea
-          when: k3s_apps_enabled
+          when: k3s_apps_enabled | default(true)
           block:
 
             - name: apply gitea resources

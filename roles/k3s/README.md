@@ -25,7 +25,8 @@ Bootstraps a k3s node from scratch, installs or updates the k3s binary and syste
 | `k3s_controller_config.group` | Group of kubeconfig on macOS | `staff` |
 | `k3s_drain_enabled` | Cordon, drain and uncordon on node update | `true` |
 | `k3s_drain_timeout` | Timeout in seconds for `kubectl drain` to complete | `300` |
-| `k3s_uninstall` | Uninstall k3s, unmount directories and reboot (this is destructive) | `false` |
+| `k3s_uninstall` | Uninstall k3s from servers and agents, unmount directories and reboot (this is destructive) | `false` |
+| `k3s_uninstall_reboot` | Reboot after an uninstall that removed k3s | `true` |
 
 ## Facts set by this role
 
@@ -52,11 +53,13 @@ Bootstraps a k3s node from scratch, installs or updates the k3s binary and syste
 
 ## Behaviour worth knowing before the first run
 
+- A fresh node is NotReady when the role finishes: it disables flannel, so the node waits for a CNI. The role waits only for the node to register; the bundled playbook installs cilium next.
+
 - On a single-node cluster, `k3s_drain_enabled: true` is silently skipped — draining the only node evicts every pod with nowhere to reschedule it.
 
 - A failed update deliberately leaves the node cordoned. Recover it with `kubectl uncordon <node>` after you fix the issue.
 
-- `k3s_uninstall: true` reboots the node unconditionally at the end, with no warning.
+- `k3s_uninstall: true` reboots the node at the end when it removed k3s, with no warning; a second uninstall does not reboot again. Set `k3s_uninstall_reboot: false` to skip it; containers started by k3s then keep running until the next reboot, since the role installs no `k3s-killall.sh`.
 
 - `k3s_config.cluster_cidr` changes require a full rebuild: etcd holds already-allocated pod addresses. You cannot change it on a live cluster.
 

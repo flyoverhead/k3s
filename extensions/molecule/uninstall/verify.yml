@@ -1,0 +1,47 @@
+---
+
+- name: verify
+  hosts: molecule
+  gather_facts: false
+
+  tasks:
+
+    - name: verify | k3s files
+      ansible.builtin.stat:
+        path: '{{ item }}'
+      register: k3s_verify_paths
+      loop:
+        - /etc/systemd/system/k3s.service
+        - /usr/local/bin/k3s
+        - /etc/rancher
+        - /var/lib/rancher
+
+    - name: verify | k3s files are gone
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+        quiet: true
+      loop: '{{ k3s_verify_paths.results }}'
+      loop_control:
+        label: '{{ item.item }}'
+
+    - name: verify | services
+      ansible.builtin.service_facts:
+
+    - name: verify | k3s service is gone
+      ansible.builtin.assert:
+        that:
+          - "'k3s.service' not in ansible_facts.services"
+
+    - name: verify | controller kubeconfig
+      ansible.builtin.stat:
+        path: '{{ lookup("env", "HOME") }}/.kube/config'
+      delegate_to: localhost
+      run_once: true
+      register: k3s_verify_kubeconfig
+
+    - name: verify | controller kubeconfig is gone
+      ansible.builtin.assert:
+        that:
+          - not k3s_verify_kubeconfig.stat.exists
+      run_once: true

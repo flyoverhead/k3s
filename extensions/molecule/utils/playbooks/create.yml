@@ -1,0 +1,72 @@
+---
+
+- name: create
+  hosts: molecule
+  connection: local
+  gather_facts: false
+
+  tasks:
+
+    - name: create | ssh directory
+      ansible.builtin.file:
+        path: '{{ lookup("env", "HOME") }}/.ssh'
+        state: directory
+        mode: '0700'
+      run_once: true
+
+    - name: create | ssh key
+      ansible.builtin.command:
+        cmd: ssh-keygen -q -t ed25519 -N '' -C molecule -f {{ lookup('env', 'HOME') }}/.ssh/{{ molecule_ssh_key }}
+        creates: '{{ lookup("env", "HOME") }}/.ssh/{{ molecule_ssh_key }}'
+      run_once: true
+
+    - name: create | network
+      community.docker.docker_network:
+        name: '{{ molecule_network.name }}'
+        ipam_config:
+          - subnet: '{{ molecule_network.subnet }}'
+            iprange: '{{ molecule_network.ip_range }}'
+      run_once: true
+
+    - name: create | image
+      community.docker.docker_image_build:
+        name: '{{ molecule_image }}'
+        tag: '{{ molecule_base_image | split(":") | last }}'
+        path: '{{ playbook_dir }}/../image'
+        args:
+          BASE_IMAGE: '{{ molecule_base_image }}'
+        rebuild: always
+
+    - name: create | container
+      community.docker.docker_container:
+        name: '{{ molecule_container }}'
+        image: '{{ molecule_image }}:{{ molecule_base_image | split(":") | last }}'
+        hostname: '{{ inventory_hostname }}'
+        privileged: true
+        cgroupns_mode: private
+        tmpfs:
+          - /run
+          - /run/lock
+        restart_policy: always
+        networks:
+          - name: '{{ molecule_network.name }}'
+            ipv4_address: '{{ ansible_host }}'
+        networks_cli_compatible: true
+        state: started
+
+    - name: create | authorized key
+      community.docker.docker_container_copy_into:
+        container: '{{ molecule_container }}'
+        content: '{{ lookup("file", lookup("env", "HOME") ~ "/.ssh/" ~ molecule_ssh_key ~ ".pub") }}'
+        container_path: /home/molecule/.ssh/authorized_keys
+        owner_id: 2000
+        group_id: 2000
+        mode: '0600'
+        mode_parse: octal_string_only
+
+    - name: create | wait for sshd
+      ansible.builtin.wait_for:
+        host: '{{ ansible_host }}'
+        port: 22
+        search_regex: SSH-
+        timeout: 60

@@ -1,0 +1,46 @@
+---
+
+- name: verify
+  hosts: molecule
+  gather_facts: false
+  vars:
+    k3s_verify_kubeconfig: '{{ lookup("env", "HOME") }}/.kube/config'
+
+  tasks:
+
+    - name: verify | controller
+      delegate_to: localhost
+      run_once: true
+      block:
+
+        - name: verify | kubeconfig
+          ansible.builtin.slurp:
+            src: '{{ k3s_verify_kubeconfig }}'
+          register: k3s_verify_kubeconfig_file
+
+        - name: verify | kubeconfig points at the kube-vip address
+          ansible.builtin.assert:
+            that:
+              - (k3s_verify_kubeconfig_file.content | b64decode | from_yaml).clusters[0].cluster.server
+                == 'https://' ~ kube_vip_api_address ~ ':6443'
+
+        - name: verify | nodes through the VIP
+          kubernetes.core.k8s_info:
+            kind: Node
+            kubeconfig: '{{ k3s_verify_kubeconfig }}'
+            validate_certs: false
+          register: k3s_verify_nodes
+
+        - name: verify | three Ready etcd servers and every node Ready
+          vars:
+            k3s_verify_servers: >-
+              {{ k3s_verify_nodes.resources
+              | selectattr('metadata.labels', 'contains', 'node-role.kubernetes.io/etcd')
+              | selectattr('metadata.labels', 'contains', 'node-role.kubernetes.io/control-plane')
+              | list }}
+          ansible.builtin.assert:
+            that:
+              - k3s_verify_servers | length == 3
+              - k3s_verify_nodes.resources | length == ansible_play_hosts_all | length
+              - k3s_verify_nodes.resources | map(attribute='status.conditions') | map('selectattr', 'type', 'eq', 'Ready')
+                | map('first') | map(attribute='status') | unique == ['True']

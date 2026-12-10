@@ -1,0 +1,11 @@
+---
+
+scenario:
+  name: cluster
+  test_sequence:
+    - destroy
+    - create
+    - converge
+    - idempotence
+    - verify
+    - destroy

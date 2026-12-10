@@ -24,7 +24,7 @@
 - name: deploy agent nodes
   ansible.builtin.import_playbook: plays/agent.yml
   when:
-    - groups[k3s_agent_group] | length > 0
+    - groups[k3s_agent_group] | default([]) | length > 0
     - not k3s_uninstall | default(false)
 
 - name: configure cluster
