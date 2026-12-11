@@ -2,7 +2,7 @@
 
 All notable changes to `flyoverhead.k3s`.
 
-## 2026-12-10
+## 3.1.0 - 2026-12-10
 
 ### Added
 
