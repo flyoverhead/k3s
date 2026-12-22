@@ -79,8 +79,8 @@ These variables control cluster-wide behavior. Set them in the inventory or per 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `k3s_agent_serial` | `1` | Agents per task run (raise to parallelise a first build; serial is play-level and cannot be conditional on update vs. install) |
-| `k3s_apps_enabled` | `true` | Deploy the optional app stack (pihole, minio, gitea, registry, csi-smb, external-dns); the molecule tests set false to scope to the core cluster |
-| `k3s_timezone` | `Etc/UTC` | Timezone used by pihole and other apps that consume it; set this before deploy if the cluster runs in a different region |
+| `k3s_apps_enabled` | `true` | Deploy the optional app stack (csi-smb, cert-manager, coredns, pihole, external-dns, minio, registry, gitea); the molecule tests set false to scope to the core cluster |
+| `k3s_timezone` | `Etc/UTC` | Timezone of pihole, the only app that reads it |
 
 ## 🖥 Supported OS
 
