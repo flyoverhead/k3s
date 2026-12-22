@@ -6,7 +6,7 @@ Bootstraps a k3s node from scratch, installs or updates the k3s binary and syste
 
 | Variable | Description | Example |
 | :--- | :--- | :--- |
-| `k3s_version` | k3s release tag from GitHub, including patch and k3s build number | `v1.31.3+k3s1` |
+| `k3s_version` | k3s release tag from GitHub, including patch and k3s build number | `v1.36.3+k3s1` |
 | `k3s_server_group` | Name of the inventory group containing server nodes | `k3s_server` |
 | `k3s_agent_group` | Name of the inventory group containing agent nodes | `k3s_agent` |
 | `k3s_config.iface` | Network interface hosting the node IP (for kube-vip and agents' API endpoint detection) | `eth0` |
@@ -92,7 +92,7 @@ Update a live cluster:
 - hosts: all
   gather_facts: true
   vars:
-    k3s_version: v1.32.0+k3s1
+    k3s_version: v1.36.3+k3s1
   roles:
     - role: flyoverhead.k3s.k3s
 ```
